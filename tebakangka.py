@@ -1,68 +1,103 @@
+import streamlit as st
 import random
 import time
-import os
 
-def bersihkan_layar():
-    # Berfungsi untuk me-refresh layar seperti yang Kasih inginkan
-    os.system('cls' if os.name == 'nt' else 'clear')
+# 1. Inisialisasi Memori Game (Session State)
+if 'tahap' not in st.session_state:
+    st.session_state.tahap = 'awal'
+if 'angka_rahasia' not in st.session_state:
+    st.session_state.angka_rahasia = 0
+if 'tebakan_ke' not in st.session_state:
+    st.session_state.tebakan_ke = 0
+if 'petunjuk' not in st.session_state:
+    st.session_state.petunjuk = ""
+if 'waktu_mulai' not in st.session_state:
+    st.session_state.waktu_mulai = 0.0
+if 'pesan_salah' not in st.session_state:
+    st.session_state.pesan_salah = ""
 
-def main():
-    while True:
-        bersihkan_layar()
-        print("Tebak Angka\n")
+def reset_game():
+    st.session_state.tahap = 'awal'
+    st.session_state.angka_rahasia = 0
+    st.session_state.tebakan_ke = 0
+    st.session_state.petunjuk = ""
+    st.session_state.waktu_mulai = 0.0
+    st.session_state.pesan_salah = ""
+
+# Layout Tengah
+col1, col2, col3 = st.columns([1, 2, 1])
+
+with col2:
+    st.title("Tebak Angka")
+
+    # TAHAP 1: MULAI
+    if st.session_state.tahap == 'awal':
+        if st.button("Tentukan angka sekarang!", use_container_width=True):
+            st.session_state.angka_rahasia = random.randint(1, 100)
+            st.session_state.tahap = 'main'
+            st.session_state.tebakan_ke = 0
+            st.session_state.waktu_mulai = time.time()
+            st.rerun()
+
+    # TAHAP 2: BERMAIN
+    elif st.session_state.tahap == 'main':
+        st.success("Sukses >> Angka misterius ditentukan!")
+        st.subheader("Tebak Angka-ku!")
         
-        input("Tekan Enter untuk 'Tentukan angka sekarang!'...")
-        angka_rahasia = random.randint(1, 100)
-        
-        bersihkan_layar()
-        print("Sukses >> Angka misterius ditentukan!\n")
-        
-        kesempatan = 10
-        
-        for tebakan_ke in range(kesempatan):
-            print("Tebak Angka-ku!")
-            
-            # Mulai menghitung waktu mundur 5 detik
-            waktu_mulai = time.time()
-            
-            try:
-                tebakan = int(input("[Masukkan tebakan]: "))
-            except ValueError:
-                bersihkan_layar()
-                print("Itu bukan angka! Coba lagi.\n")
-                continue
-                
-            waktu_akhir = time.time()
-            durasi = waktu_akhir - waktu_mulai
-            
-            bersihkan_layar()
-            
-            # Cek apakah durasi melebihi 5 detik
-            if durasi > 5:
-                print("Yaah waktunya habis!\nGame over 😂")
-                break
-                
-            # Evaluasi tebakan
-            if tebakan == angka_rahasia:
-                print("Yey keren! Kasih berhasil!!! 😎")
-                break
+        # Area Petunjuk
+        if st.session_state.pesan_salah:
+            st.warning(st.session_state.pesan_salah)
+            st.info(f"Petunjuk : {st.session_state.petunjuk}")
+
+        # Input Tebakan
+        with st.form(key='form_tebak', clear_on_submit=True):
+            tebakan = st.number_input("Masukkan tebakan (1-100)", min_value=1, max_value=100, step=1)
+            tombol_tebak = st.form_submit_button(label='Tebak!', use_container_width=True)
+
+        # Logika Evaluasi
+        if tombol_tebak:
+            waktu_sekarang = time.time()
+            selisih_waktu = waktu_sekarang - st.session_state.waktu_mulai
+
+            if selisih_waktu > 5:
+                st.session_state.tahap = 'kalah_waktu'
+                st.rerun()
             else:
-                if tebakan_ke == kesempatan - 1:
-                    print("Kesempatan habis!\nGame over 😂")
+                st.session_state.tebakan_ke += 1
+                
+                if tebakan == st.session_state.angka_rahasia:
+                    st.session_state.tahap = 'menang'
+                    st.rerun()
+                elif st.session_state.tebakan_ke >= 10:
+                    st.session_state.tahap = 'kalah_kesempatan'
+                    st.rerun()
                 else:
-                    print("kurang tepat nih :(")
-                    if tebakan < angka_rahasia:
-                        print("Petunjuk : Angkanya lebih besar dari tebakan sebelumnya.\n")
+                    st.session_state.pesan_salah = "kurang tepat nih :("
+                    # Logika Petunjuk Otomatis
+                    if tebakan < st.session_state.angka_rahasia:
+                        st.session_state.petunjuk = "Angka rahasiaku lebih BESAR dari tebakanmu barusan."
                     else:
-                        print("Petunjuk : Angkanya lebih kecil dari tebakan sebelumnya.\n")
-                        
-        print("\n---")
-        print("1. Coba lagi")
-        print("2. Nyerah aja deh")
-        
-        pilihan = input("Pilih (1/2): ")
-        if pilihan != '1':
-            break
+                        st.session_state.petunjuk = "Angka rahasiaku lebih KECIL dari tebakanmu barusan."
+                    
+                    st.session_state.waktu_mulai = time.time() # Reset timer
+                    st.rerun()
 
-if __name__ == "__main__":
-    main()
+    # TAHAP 3: HASIL AKHIR
+    elif st.session_state.tahap == 'kalah_waktu':
+        st.error("Yaah waktunya habis! Game over 😂")
+        if st.button("Coba lagi", use_container_width=True):
+            reset_game()
+            st.rerun()
+
+    elif st.session_state.tahap == 'kalah_kesempatan':
+        st.error("Kesempatan habis! Game over 😂")
+        if st.button("Coba lagi", use_container_width=True):
+            reset_game()
+            st.rerun()
+
+    elif st.session_state.tahap == 'menang':
+        st.success("Yey keren! Kamu berhasil!!! 😎")
+        st.balloons()
+        if st.button("Main Lagi", use_container_width=True):
+            reset_game()
+            st.rerun()
