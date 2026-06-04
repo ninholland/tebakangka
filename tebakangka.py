@@ -59,7 +59,7 @@ with col2:
             waktu_sekarang = time.time()
             selisih_waktu = waktu_sekarang - st.session_state.waktu_mulai
 
-            if selisih_waktu > 5:
+            if selisih_waktu > 10:
                 st.session_state.tahap = 'kalah_waktu'
                 st.rerun()
             else:
